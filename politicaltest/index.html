@@ -1,0 +1,155 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Build Island Political Compass</title>
+<link href="https://fonts.googleapis.com/css2?family=Lilita+One&family=Nunito:wght@400;700;800&display=swap" rel="stylesheet">
+<style>
+:root{--sea:#8fd3e8;--card:#fff8e6;--ink:#17303a;--grass:#3f9b45;--brick:#c9452f;--blue:#2563b8;color-scheme:light}
+@media(prefers-color-scheme:dark){:root{--sea:#0b2a38;--card:#17404f;--ink:#f3ecd8;color-scheme:dark}}
+*{box-sizing:border-box}
+body{margin:0;background:var(--sea);color:var(--ink);font:400 17px/1.55 Nunito,system-ui,sans-serif;padding:16px}
+main{max-width:660px;margin:24px auto;background:var(--card);border:4px solid var(--ink);border-radius:8px;padding:24px;box-shadow:0 10px 0 var(--grass)}
+h1,h2,h3{font-family:'Lilita One',Impact,sans-serif;font-weight:400;line-height:1.15;margin:0 0 12px}
+h1{font-size:2.5rem}
+button{font:800 1rem Nunito,system-ui,sans-serif;color:var(--ink);background:transparent;border:3px solid var(--ink);border-radius:6px;padding:10px 14px;cursor:pointer}
+button:hover,button:focus-visible{background:#ffd54a;color:#17303a}
+.stack{display:grid;gap:10px;margin-top:16px}
+.row{display:flex;justify-content:space-between;gap:10px;margin-top:16px;flex-wrap:wrap}
+.q{font-size:1.35rem;font-weight:800;min-height:3em}
+.help{border-radius:50%;width:38px;height:38px;padding:0;flex:none}
+.why{border-left:5px solid var(--grass);padding:4px 12px;margin-top:8px}
+.t{border-bottom:3px dotted var(--brick);cursor:help}
+#tip{position:absolute;display:none;max-width:270px;background:#fff;color:#17303a;border:3px solid #17303a;border-radius:14px;padding:8px 12px;font:700 .85rem/1.4 Nunito,sans-serif;z-index:9}
+progress{width:100%;accent-color:var(--grass)}
+.bar{position:relative;height:18px;border:3px solid var(--ink);border-radius:9px;background:linear-gradient(90deg,var(--blue),#ddd,var(--brick))}
+.bar i{position:absolute;top:-6px;width:10px;height:24px;margin-left:-5px;background:#ffd54a;border:2px solid #17303a}
+.ends{display:flex;justify-content:space-between;font-size:.85rem;font-weight:800;margin:4px 0 20px}
+svg{width:100%;height:auto}
+svg text{fill:var(--ink);font:800 14px Nunito,sans-serif}
+</style>
+</head>
+<body>
+<main id="app"></main>
+<div id="tip" role="tooltip"></div>
+<script>
+const TERMS={
+"Build Island Reborn":"Fan spinoff by Saintfire (Ignative group), advertising better moderation, more features and anti-grief. Taken down after an IP report from Blockdown64.",
+"Build Island Ultimate":"Spinoff owned by Blockdown64, formerly Bild Iland Experamentil. Started as a test place and became a major alternative. Since taken down.",
+"Build Island":"The original Roblox building sandbox by Berezaa, inspired by Welcome to Roblox Building. Closed in late 2025, public again in December 2026.",
+"Bereza":"Andrew Bereza (berezaa), creator of Build Island and Miner's Haven.",
+"Saintfire":"Developer of Build Island Reborn.",
+"Blockdown64":"Owner of Build Island Ultimate / Bild Iland Experamentil.",
+"Twin Atlas":"Game studio where Bereza worked.",
+"Free Builds":"Simple open building servers. Critics call them low effort.",
+"Opal Studio":"Long-running group founded by Hellriu. Won Best Group in the 2023 Build Island Awards.",
+"ORCID":"Group formed to grief low-quality games. Disbanded after a deal with moderators.",
+"Ignation":"Community group in the Reborn and pro-griefing camp.",
+"Les Bannis":"A successor of the BI Anti Free Build Union.",
+"CROTEK":"Community group in the Ultimate, anti-griefing camp.",
+"La Rivia":"altluther's now-defunct group, known for coordinated attacks.",
+"BI Anti Free Build Union":"Group that declared war on Free Builds and low-quality games.",
+"Bote Studios":"Home of Bote_ish's game Hedgerows. Once closely tied to Opal Studio.",
+"Locks Corporation":"Group that warred with Opal Studio and left Build Island in July 2023.",
+"Cross-moderation":"A shared ban list: anyone banned from one game is banned from the other too."
+};
+// [statement, explanation, BI, BIR, BIU, griefing, reform] = effect of agreeing. First 12 form the Short quiz.
+const Q=[
+["Build Island Ultimate is a legitimate Build Island spinoff game.","Yes: it kept people playing while the original was closed. No: critics dispute how it was run and how it treated rivals.",0,-1,2,0,0],
+["The IP infringement report put on Build Island Reborn by Blockdown64 was unlawful.","Agree if you think the report was false. Disagree if you think Reborn copied work it had no right to use.",0,2,-2,0,0],
+["No Build Island spinoffs should exist. The original by Bereza should be the only Build Island.","Purists say spinoffs split the players. Others say spinoffs kept the community alive during the shutdown.",2,-1,-1,0,-1],
+["Bereza is a lazy developer.","Critics point to the long closure and slow updates. Defenders point to his other work and his job.",-2,0,0,0,2],
+["Saintfire is an ex-griefer who only ever had malicious intentions with Build Island Reborn and was never passionate about it.","This is a community accusation, not an established fact. Supporters point to Reborn's features and moderation work.",0,-2,1,0,0],
+["Blockdown64 is terrible at managing Build Island Ultimate.","The wiki records accusations of admin abuse, and also reports that some moderation problems improved after staff changes.",0,1,-2,0,0],
+["Griefing groups should be allowed to exist to get rid of slop games like Free Builds and push players to make better ones.","Supporters see griefing as quality control. Opponents say it destroys beginners' work.",0,0,0,2,0],
+["Griefing should not be banned.","The wiki itself calls the griefing rule heavily debated. A first offence has been a 3 day ban.",0,0,0,2,1],
+["Cross-moderation between Build Island and Build Island Ultimate sounds good.","It stops repeat offenders hopping games, but one bad ban would follow you everywhere.",0,-1,1,-1,1],
+["Bereza needs to hire a new moderation team.","Some think moderation failed against griefers and exploiters. Others trust the existing staff.",-1,0,0,0,2],
+["Build Island is already great and mostly needs to be left as it is.","Nostalgia and stability versus the wish for fixes.",2,0,0,0,-2],
+["Build Island Reborn was an improvement on the original.","Reborn advertised better moderation, more features and anti-grief.",-1,2,-1,0,1],
+["Reopening the original Build Island makes spinoffs pointless.","With the original back, is there still a reason to play elsewhere?",2,-1,-1,0,-1],
+["Build Island Ultimate stopped being a test server and became a cash-in on the shutdown.","It began as a testing place and grew while the original was closed.",1,1,-2,0,0],
+["Taking down Build Island Ultimate through mass reports was deserved.","Some call it payback for the Reborn report. Others say mass reporting is wrong whoever it hits.",0,1,-2,1,0],
+["Build Island Reborn deserves to come back.","It was removed after an IP report. Its return depends on whether you think that was fair.",0,2,-1,0,0],
+["Build Island Ultimate deserves to come back.","It had a large group and many visits, and also many disputes.",0,-1,2,0,0],
+["Anti-griefing tools matter more than new building features.","The original added random spawns and part ownership to fight griefers.",0,0,0,-2,0],
+["Server crashing is just another form of protest.","Moderators have compared it to DDoSing and treat it as griefing.",0,0,0,2,0],
+["Server owners should be able to turn explosions off completely.","An admin setting for explosion recovery time was added to limit explosion griefing.",0,0,0,-2,0],
+["The old griefing group wars made Build Island more exciting.","Group wars gave the community lore, but also wrecked servers.",0,0,0,2,0],
+["Unbanning ORCID in a deal with a moderator was a mistake.","ORCID members were unbanned after agreeing to stop, and ORCID claimed victory.",0,0,0,-1,2],
+["The BI Anti Free Build Union had a point.","It attacked Free Builds and low-quality games with lag and crashes.",0,0,0,2,0],
+["Free Builds are a valid way to play and should be protected.","Beginners learn there. Critics say they crowd out ambitious projects.",0,0,0,-2,0],
+["Griefers who leave the life behind deserve a clean slate.","Should past griefing disqualify someone from developing or moderating?",0,1,0,1,0],
+["Developers of spinoffs should ask Bereza for permission first.","Respect for the creator versus freedom for fans.",2,-1,-1,0,0],
+["Using IP reports against a rival game is never acceptable.","Reports protect real work, but can also be used to knock out competition.",0,1,-1,0,0],
+["Moderators who also run big groups have a conflict of interest.","Opal Studio's founder has been a Build Island moderator.",-1,0,0,0,2],
+["Opal Studio's influence has been good for Build Island.","It won awards and opposed La Rivia. Critics see too much power in one circle.",1,0,0,-1,-1],
+["Build Island needs major updates, not just bug fixes.","The last update log before the closure dates to 2024.",0,0,0,0,2],
+["Bereza should hand the game to community developers.","New hands could update faster, or could lose the original feel.",-1,0,0,0,2],
+["F3X and modkit builds are what keep Build Island alive.","Advanced tools allow mechs, ships and planes, but raise the bar for newcomers.",1,0,0,-1,-1],
+["Admin commands give server owners too much power.","The first person in a server becomes owner and gets admin commands.",0,0,0,1,1],
+["Bereza did right by bringing the original game back.","Some are thrilled. Others think it came too late.",2,0,0,0,-1],
+["The community was better off united on one game.","Splits bred rivalry, but also choice.",1,-1,-1,-1,0],
+["A good spinoff can be better than the original, and that is fine.","Judge games by quality, or by who made them first?",-2,1,1,0,1]
+];
+const G={ // [BI,BIR,BIU,griefing,reform]
+"Opal Studio":[.6,0,0,.1,-.5],"Ignation":[-.3,1,-1,.8,.8],"ORCID":[-.2,.7,-.7,.8,.6],"Les Bannis":[.6,0,0,.6,.7],"CROTEK":[0,-.7,.9,-.7,-.7],
+"La Rivia":[-.4,0,0,1,.5],"BI Anti Free Build Union":[.2,0,0,.9,.4],"Bote Studios":[.3,.1,0,-.2,.2],"Locks Corporation":[-.5,.2,0,.3,.6]};
+const ANS=[["Strongly agree",2],["Agree",1],["Neutral / not sure",0],["Disagree",-1],["Strongly disagree",-2]];
+const app=document.getElementById("app"),tip=document.getElementById("tip");
+const re=new RegExp(Object.keys(TERMS).sort((a,b)=>b.length-a.length).join("|"),"g");
+const mark=s=>s.replace(re,m=>`<span class="t" tabindex="0" data-t="${m}">${m}</span>`);
+let set=[],picks=[],i=0;
+
+function home(){app.innerHTML=`<h1>Build Island Political Compass</h1><p>${mark("Where do you stand: the original Build Island, Build Island Reborn or Build Island Ultimate? Hover or tap dotted names to learn who’s who.")}</p><div class="stack">
+<button onclick="start(12)">Short: 12 questions</button><button onclick="start(24)">Medium: 24 questions</button><button onclick="start(Q.length)">Long: ${Q.length} questions</button></div>
+<p><small>Fan-made. Statements are community opinions to react to, not established facts.</small></p>`}
+function start(n){set=Q.slice(0,n).sort(()=>Math.random()-.5);picks=[];i=0;show()}
+function show(){const q=set[i];tip.style.display="none";
+app.innerHTML=`<progress value="${i}" max="${set.length}"></progress><p>Question ${i+1} of ${set.length}</p>
+<div class="row"><div class="q" style="flex:1">${mark(q[0])}</div><button class="help" aria-label="Explain this statement" onclick="why.hidden=!why.hidden">?</button></div>
+<div class="why" id="why" hidden>${mark(q[1])}</div><div class="stack">${ANS.map(a=>`<button onclick="answer(${a[1]})">${a[0]}</button>`).join("")}</div>
+<div class="row"><button onclick="back()">Back</button><button onclick="home()">Quit</button></div>`}
+function answer(v){picks[i]=v;++i<set.length?show():results()}
+function back(){if(i){i--;show()}else home()}
+
+function score(){return[0,1,2,3,4].map(k=>{let s=0,m=0;set.forEach((q,n)=>{s+=q[k+2]*picks[n];m+=Math.abs(q[k+2])*2});return m?s/m:0})}
+function ideology([bi,bir,biu,g,r]){
+const top=Math.max(bi,bir,biu),is=v=>v===top;
+if(g>.4&&!(is(biu)&&biu>bi))return["Griefism","Slop must fall, and you don’t mind being the one holding the bombs."];
+if(g>.4)return["Havocism","You like Ultimate and you like chaos. A rare mix."];
+if([bi,bir,biu,g,r].every(v=>Math.abs(v)<.15))return["Driftwoodism","You float between camps and mostly want to build."];
+if(is(bi)&&r<-.1)return["Traditionalism","Keep Berezaa’s original, and keep it the way you remember."];
+if(is(bi)&&r>.25)return["Restorationism","The original is home, but it needs a serious renovation."];
+if(g<-.45)return["Wardenism","Protect every build. Ban hammers ready."];
+if(is(bir))return["Rebornism","The future is a better-run remake."];
+if(is(biu))return["Ultimatism","The spinoff earned its place, and maybe the crown."];
+return["Harborism","You favor the original and moderate, steady change."]}
+
+function slider(title,v,left,right){const p=Math.round((v+1)*50);return`<h3>${title}</h3><div class="bar" role="img" aria-label="${p}% toward ${right}"><i style="left:${p}%"></i></div><div class="ends"><span>${left}</span><span>${p}%</span><span>${right}</span></div>`}
+function results(){const s=score(),[bi,bir,biu,g,r]=s,[name,desc]=ideology(s);
+const w=[bi,biu,bir].map(v=>Math.pow(Math.max(.03,(v+1)/2),3)),t=w[0]+w[1]+w[2];
+const P=[[200,30],[40,300],[360,300]],xy=[0,1].map(a=>P.reduce((n,p,k)=>n+p[a]*w[k]/t,0));
+const match=Object.entries(G).map(([n,v])=>[n,Math.round(100*(1-Math.sqrt(v.reduce((a,x,k)=>a+(x-s[k])**2,0)/20)))]).sort((a,b)=>b[1]-a[1]);
+tip.style.display="none";
+app.innerHTML=`<h2>Your ideology</h2><h1>${name}</h1><p>${desc}</p>
+<svg viewBox="0 0 400 340" role="img" aria-label="Political triangle"><polygon points="200,30 40,300 360,300" fill="none" stroke="currentColor" stroke-width="4"/>
+<text x="200" y="18" text-anchor="middle">Pro Build Island</text><text x="50" y="325" text-anchor="middle">Pro BIU</text><text x="350" y="325" text-anchor="middle">Pro BIR</text>
+<circle cx="${xy[0]}" cy="${xy[1]}" r="11" fill="#ffd54a" stroke="#17303a" stroke-width="3"/></svg>
+${slider("Griefing",g,"Anti-Griefing","Pro-Griefing")}${slider("Reformism",r,"Keep management","Change it")}
+<h2>${mark(match[0][0])}</h2><p>Your closest group (${match[0][1]}% match).</p>
+<p>${match.slice(1).map(m=>`${mark(m[0])}: ${m[1]}%`).join("<br>")}</p>
+<p><small>Group positions are rough estimates for fun, not official stances.</small></p>
+<div class="row"><button onclick="home()">Take it again</button></div>`;scrollTo(0,0)}
+
+function showTip(e){const el=e.target.closest(".t");if(!el){tip.style.display="none";return}
+tip.textContent=TERMS[el.dataset.t];tip.style.display="block";
+const b=el.getBoundingClientRect();
+tip.style.left=Math.max(8,Math.min(b.left,innerWidth-tip.offsetWidth-8))+scrollX+"px";
+tip.style.top=b.bottom+scrollY+8+"px"}
+["mouseover","focusin","click"].forEach(n=>document.addEventListener(n,showTip));
+home();
+</script>
+</body>
+</html>
