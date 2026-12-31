@@ -54,7 +54,7 @@ const S=[
 
 const $=s=>document.querySelector(s);let G=null;
 const get=(k,d)=>{try{return localStorage[k]||d}catch{return d}};
-let key=get('nvkey',''),model=get('nvmodel','meta/llama-3.3-70b-instruct'),live=get('live','1')==='1';
+let key=get('nvkey',''),model=get('nvmodel','z-ai/glm-5.3-flash').replace('meta/llama-3.3-70b-instruct','z-ai/glm-5.3-flash'),live=get('live','1')==='1';
 const save=(k,v)=>{try{localStorage[k]=v}catch{}};
 const CDN='https://images.chesscomfiles.com/chess-themes/sounds/_MP3_/default/';
 const play=n=>new Audio(CDN+n+'.mp3').play().catch(()=>{});
@@ -62,18 +62,19 @@ const tap=new Audio('typing.mp3');tap.loop=true;let ctx,tick,noFile=false;tap.on
 function click(){ctx=ctx||new AudioContext();const a=ctx.createOscillator(),v=ctx.createGain();a.type='square';a.frequency.value=150+Math.random()*120;v.gain.setValueAtTime(.025,ctx.currentTime);v.gain.exponentialRampToValueAtTime(.001,ctx.currentTime+.03);a.connect(v).connect(ctx.destination);a.start();a.stop(ctx.currentTime+.03)}
 function typing(on){clearInterval(tick);tap.pause();if(!on)return;if(noFile)tick=setInterval(click,95);else tap.play().catch(()=>{})}
 const esc=s=>String(s??'').replace(/[&<>"]/g,c=>'&#'+c.charCodeAt()+';');
-const api=location.protocol==='file:'?'http://localhost:8000/v1':'/v1';
+let proxy=get('proxy','');
+const base=()=>(proxy?proxy.replace(/\/+$/,'').replace(/\/v1$/,''):location.protocol==='file:'?'http://localhost:8000':'')+'/v1';
 
 async function ask(sys,user,temp){
- const r=await fetch(api+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:temp,max_tokens:1200,messages:[{role:'system',content:sys+' Reply with one JSON object only.'},{role:'user',content:user}]})});
+ const r=await fetch(base()+'/chat/completions',{method:'POST',headers:{'Content-Type':'application/json',Authorization:'Bearer '+key},body:JSON.stringify({model,temperature:temp,max_tokens:4000,messages:[{role:'system',content:sys+' Reply with one JSON object only.'},{role:'user',content:user}]})});
  if(!r.ok)throw Error('NVIDIA request failed ('+r.status+'). Check your key and model in Settings.');
  const t=(await r.json()).choices[0].message.content.replace(/<think>[\s\S]*?<\/think>/g,'');
  return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
 }
 function settings(){
- dlg.innerHTML=`<h2>Settings</h2><p>NVIDIA API key (stored only in this browser)<input id="k" type="password" value="${esc(key)}"></p><p>Model<input id="mo" list="ml" value="${esc(model)}"><datalist id="ml"></datalist></p><div class="row"><button class="go" id="sv">Save</button><button onclick="dlg.close()">Cancel</button></div>`;
- $('#sv').onclick=()=>{key=$('#k').value.trim();model=$('#mo').value.trim();save('nvkey',key);save('nvmodel',model);dlg.close()};
- fetch(api+'/models').then(r=>r.json()).then(j=>$('#ml').innerHTML=j.data.map(m=>`<option value="${esc(m.id)}">`).join('')).catch(()=>{});
+ dlg.innerHTML=`<h2>Settings</h2><p>NVIDIA API key (stored only in this browser)<input id="k" type="password" value="${esc(key)}"></p><p>Proxy address (needed on GitHub Pages)<input id="px" placeholder="https://name.you.workers.dev" value="${esc(proxy)}"></p><p>Model<input id="mo" list="ml" value="${esc(model)}"><datalist id="ml"></datalist></p><div class="row"><button class="go" id="sv">Save</button><button onclick="dlg.close()">Cancel</button></div>`;
+ $('#sv').onclick=()=>{key=$('#k').value.trim();model=$('#mo').value.trim();proxy=$('#px').value.trim();save('proxy',proxy);save('nvkey',key);save('nvmodel',model);dlg.close()};
+ fetch(base()+'/models').then(r=>r.json()).then(j=>$('#ml').innerHTML=j.data.map(m=>`<option value="${esc(m.id)}">`).join('')).catch(()=>{});
  dlg.showModal();
 }
 function home(){
